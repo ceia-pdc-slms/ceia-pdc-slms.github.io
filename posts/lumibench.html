@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placar LumiBench · Lumi Lab</title>
+<meta name="description" content="Resultados do LumiBench em conhecimento em português e chamadas de ferramentas, com comparação de seis modelos por prompt e conjunto de avaliação.">
+<meta name="hub:kind" content="leaderboard">
+<meta name="hub:authors" content="Henrique">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+/* Tema compartilhado do hub CEIA/PDC, incorporado para permitir prévia local. */
+/* =====================================================================
+   Tokens do time de Compressão e Testbench (PDC · SLMs)
+   Um só sistema para o hub, os laboratórios e a bancada.
+
+   Cores de dados (validadas para daltonismo e contraste, claro e escuro):
+     --c1 azul    quantização   · também a cor da marca
+     --c2 laranja pruning
+     --c3 verde   destilação
+     --c4 roxo    KV cache
+   Use sempre nessa ordem; não invente uma quinta cor de série.
+
+   Este arquivo só define variáveis e a barra superior (.appbar): é seguro
+   incluir em qualquer página, inclusive nas que têm CSS próprio.
+   ===================================================================== */
+:root {
+  --bg: #F6F6F3; --surface: #FFFFFF; --sunken: #EEEEE9; --raised: #FFFFFF;
+  --line: #E2E2DB; --line-strong: #CACAC1;
+  --fg: #14161A; --muted: #5A5F67; --faint: #8B9098;
+  --c1: #2B50D6; --c2: #D2602A; --c3: #138A72; --c4: #8A4FC7;
+  --c1-soft: #E7ECFB; --c2-soft: #FAEADF; --c3-soft: #DFF2EC; --c4-soft: #F0E7FA;
+  --accent: var(--c1); --accent-soft: var(--c1-soft); --on-accent: #FFFFFF;
+  --ok: #1D7F4E; --ok-soft: #E0F2E8; --warn: #A86A12; --warn-soft: #F8EDD9; --bad: #BE3A2C; --bad-soft: #F9E3E0;
+  --code-bg: #14161A; --code-fg: #E3E6EA; --code-dim: #7D848E; --code-hot: #262B33; --code-key: #8FA6FF;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", "Arial Narrow", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r-sm: 6px; --r: 10px; --r-lg: 16px;
+  --shadow: 0 1px 2px rgba(20, 22, 26, .04), 0 4px 16px rgba(20, 22, 26, .05);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0D0F12; --surface: #15181D; --sunken: #101317; --raised: #1B1F25;
+  --line: #252A31; --line-strong: #363C45;
+  --fg: #E6E8EB; --muted: #9AA1AA; --faint: #69707A;
+  --c1: #5F7BF0; --c2: #D9723F; --c3: #22A688; --c4: #9F6FDB;
+  --c1-soft: #1A2240; --c2-soft: #33211A; --c3-soft: #12302A; --c4-soft: #281E38;
+  --on-accent: #FFFFFF;
+  --ok: #4CC38A; --ok-soft: #13301F; --warn: #E3AA4F; --warn-soft: #352812; --bad: #F07A6E; --bad-soft: #3A1B18;
+  --code-bg: #08090B; --code-hot: #1E232A;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0D0F12; --surface: #15181D; --sunken: #101317; --raised: #1B1F25;
+  --line: #252A31; --line-strong: #363C45;
+  --fg: #E6E8EB; --muted: #9AA1AA; --faint: #69707A;
+  --c1: #5F7BF0; --c2: #D9723F; --c3: #22A688; --c4: #9F6FDB;
+  --c1-soft: #1A2240; --c2-soft: #33211A; --c3-soft: #12302A; --c4-soft: #281E38;
+  --on-accent: #FFFFFF;
+  --ok: #4CC38A; --ok-soft: #13301F; --warn: #E3AA4F; --warn-soft: #352812; --bad: #F07A6E; --bad-soft: #3A1B18;
+  --code-bg: #08090B; --code-hot: #1E232A;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+  color-scheme: dark }
+
+/* ---------- barra superior comum ---------- */
+.appbar, .appbar * { box-sizing: border-box; }
+.appbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+.appbar-in { max-width: 1280px; margin: 0 auto; padding: 0 24px; height: 60px; display: flex; align-items: center; gap: 28px; }
+.marca { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; color: var(--fg); }
+.appnav a, .appnav a:visited { color: var(--muted); }
+.marca svg { display: block; }
+.marca b { font: 600 1.02rem/1.1 var(--font-display); letter-spacing: .01em; display: block; }
+.marca small { font-size: .68rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; display: block; }
+.appnav { display: flex; gap: 4px; margin-left: auto; align-items: center; }
+.appnav a { text-decoration: none; color: var(--muted); font-size: .9rem; padding: 7px 12px; border-radius: var(--r-sm); transition: color .2s, background-color .2s; }
+.appnav a:hover { color: var(--fg); background: var(--sunken); }
+.appnav a[aria-current="page"] { color: var(--fg); background: var(--sunken); font-weight: 500; }
+.tema-btn { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; color: var(--muted); margin-left: 6px; transition: color .2s, border-color .2s; }
+.tema-btn:hover { color: var(--fg); border-color: var(--line-strong); }
+
+@media (max-width: 760px) {
+  .appbar-in { padding: 0 16px; gap: 12px; }
+  .marca small { display: none; }
+  .appnav a { padding: 7px 8px; font-size: .84rem; }
+}
+
+/* Componentes comuns. Inclua depois de tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.6; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code, kbd, .mono { font-family: var(--font-mono); font-size: .9em; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: var(--c1-soft); }
+
+/* ---------- tipografia ---------- */
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+.eyebrow { font: 500 .74rem/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 16px; display: flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--accent); border-radius: 2px; }
+.display { font-family: var(--font-display); font-weight: 600; letter-spacing: -.015em; line-height: 1.02; margin: 0; text-wrap: balance; }
+h1.display { font-size: clamp(2.5rem, 5.5vw, 4.4rem); }
+h2.display { font-size: clamp(1.8rem, 3.2vw, 2.5rem); }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 62ch; margin: 20px 0 0; line-height: 1.6; }
+.muted { color: var(--muted); }
+
+/* ---------- componentes ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); border-radius: var(--r); padding: 9px 16px; cursor: pointer; font-weight: 500; font-size: .9rem; text-decoration: none; transition: background-color .2s, border-color .2s, transform .15s var(--ease); white-space: nowrap; }
+.btn:hover { border-color: var(--fg); }
+.btn:active { transform: translateY(1px); }
+.btn.primario { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primario:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.btn.perigo { color: var(--bad); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn.peq { padding: 6px 12px; font-size: .84rem; border-radius: var(--r-sm); }
+.seg { display: inline-flex; background: var(--sunken); border-radius: var(--r); padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: .84rem; color: var(--muted); transition: background-color .2s, color .2s, box-shadow .2s; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 500; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 .72rem/1 var(--font-mono); padding: 5px 9px; border-radius: 999px; background: var(--sunken); color: var(--muted); white-space: nowrap; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.acc { background: var(--accent-soft); color: var(--accent); }
+.pulso { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.chip.ok .pulso { animation: pulso 2s var(--ease) infinite; }
+@keyframes pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 80%, 100% { box-shadow: 0 0 0 7px transparent; } }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.campo > span { font-size: .84rem; font-weight: 500; display: flex; justify-content: space-between; gap: 8px; }
+.campo > span output, .campo > span em { font: 500 .8rem var(--font-mono); color: var(--muted); font-style: normal; }
+.campo small { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.entrada, .campo input:not([type=range]):not([type=checkbox]), .campo select, .campo textarea {
+  width: 100%; min-width: 0; border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--r-sm); padding: 8px 11px; transition: border-color .2s, box-shadow .2s; }
+.campo textarea { resize: vertical; min-height: 80px; font-family: var(--font-mono); font-size: .84rem; line-height: 1.5; }
+.campo input:focus, .campo select:focus, .campo textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.campo.invalido input, .campo.invalido select, .campo.invalido textarea { border-color: var(--bad); }
+input[type=range] { accent-color: var(--accent); width: 100%; }
+input[type=checkbox] { accent-color: var(--accent); }
+table.tabela { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tabela th, .tabela td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tabela th { font: 500 .7rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tabela td.r, .tabela th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.tabela tbody tr { transition: background-color .15s; }
+.tabela tbody tr:hover { background: color-mix(in srgb, var(--sunken) 60%, transparent); }
+pre.codigo { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: var(--r); padding: 14px 16px; font: .8rem/1.65 var(--font-mono); overflow-x: auto; }
+
+/* ---------- movimento ---------- */
+[data-revelar] { opacity: 0; transform: translateY(14px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+[data-revelar].visivel { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  [data-revelar] { opacity: 1; transform: none; }
+}
+
+.rodape { border-top: 1px solid var(--line); margin-top: 96px; padding: 28px 0 40px; color: var(--muted); font-size: .84rem; }
+.rodape .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+@media (max-width: 760px) { .wrap { padding: 0 16px; } }
+
+/* Estilos do placar LumiBench. */
+main.wrap { padding-top: 48px; padding-bottom: 76px; }
+h1.display { font-size: clamp(2rem, 4.4vw, 3.2rem); }
+h2 { font: 600 1.45rem/1.2 var(--font-display); margin: 44px 0 6px; }
+section[id] { scroll-margin-top: 82px; }
+section > p { max-width: 76ch; }
+.controls, .leg, .links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.controls { margin-top: 26px; }
+.links a, .leg { color: var(--muted); font-size: .86rem; }
+.leg { margin-top: 16px; }
+.leg i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; }
+.leg .light { background:color-mix(in srgb,var(--accent) 42%,var(--surface)); }
+.leg .solid { background:var(--accent); }
+.duas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-top:20px; }
+.duas .card, .scatter-card { padding:22px 24px; min-width:0; }
+.duas h2 { margin:0 0 4px; }
+.duas p { margin:0; }
+.grupo { border-left:4px solid var(--cor); padding:2px 0 2px 16px; margin-top:20px; }
+.g-lumi { --cor:var(--fg); --fundo:var(--sunken); }
+.g-think { --cor:var(--c2); --fundo:var(--c2-soft); }
+.g-ref { --cor:var(--c1); --fundo:var(--c1-soft); }
+.gt { display:inline-block; font-size:.84rem; font-weight:600; margin:0; padding:3px 10px; border-radius:var(--r-sm); background:var(--fundo); }
+.mod { margin-top:12px; }
+.mod h4 { font-size:.95rem; font-weight:600; margin:0 0 4px; overflow-wrap:anywhere; }
+.modo { font-size:.82rem; color:var(--muted); font-weight:400; }
+.lin { display:grid; grid-template-columns:84px minmax(0,1fr) 61px; gap:8px; align-items:center; margin:4px 0; font-size:.84rem; }
+.trilho { height:12px; display:block; background:var(--sunken); border-left:1px solid var(--line-strong); border-radius:0 4px 4px 0; }
+.trilho i { display:block; height:100%; border-radius:0 4px 4px 0; }
+.s1 { background:color-mix(in srgb,var(--cor) 53%,var(--surface)); }
+.s2 { background:var(--cor); }
+.val { text-align:right; white-space:nowrap; }
+.rolar { overflow-x:auto; margin-top:14px; border:1px solid var(--line); border-radius:var(--r); }
+.rolar th, .rolar td { padding:8px 10px; }
+.rolar thead th { vertical-align:bottom; }
+.rolar .fixo { position:sticky; left:0; z-index:1; background:var(--surface); }
+.rolar thead .fixo { background:var(--sunken); }
+.rolar tbody th { text-transform:none; letter-spacing:0; min-width:140px; max-width:225px; border-left:4px solid var(--cor); overflow-wrap:anywhere; font:500 .88rem/1.3 var(--font-sans); }
+.rolar td { white-space:nowrap; }
+.rolar .tot { font-weight:600; border-right:1px solid var(--line-strong); }
+.rolar .best { font-weight:700; }
+.rolar small { display:block; color:var(--muted); font-weight:400; }
+.scatter-card { margin-top:14px; overflow:auto; }
+.scatter-card svg { display:block; width:100%; min-width:590px; height:auto; }
+.scatter-card svg text { font:12px var(--font-sans); fill:var(--muted); }
+.scatter-card svg .lbl { fill:var(--fg); font-weight:600; }
+.obs li { max-width:78ch; margin:6px 0; }
+footer { border-top:1px solid var(--line); margin-top:38px; padding-top:18px; font-size:.87rem; color:var(--muted); }
+.sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:840px){ .duas { grid-template-columns:1fr; } }
+@media(max-width:480px){ main.wrap { padding-top:32px; } .duas .card,.scatter-card { padding:15px; } .lin { grid-template-columns:74px minmax(0,1fr) 57px; } .rolar tbody th { min-width:112px; max-width:124px; } }
+</style>
+<script>
+/* Comportamento comum: tema claro/escuro, revelar ao rolar e registro de erros.
+   Carregue no <head> com defer. Expõe window.Tema. */
+(function () {
+  var raiz = document.documentElement;
+  // erros de script ficam marcados no <html>: o teste de fumaça das páginas lê isso
+  window.addEventListener("error", function (e) {
+    raiz.dataset.erro = (raiz.dataset.erro ? raiz.dataset.erro + " | " : "") + (e.message || "erro");
+  });
+  try { var t = localStorage.getItem("pdc-tema"); if (t) raiz.dataset.theme = t; } catch (e) {}
+
+  function escuro() {
+    return raiz.dataset.theme ? raiz.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function alternar() {
+    raiz.dataset.theme = escuro() ? "light" : "dark";
+    try { localStorage.setItem("pdc-tema", raiz.dataset.theme); } catch (e) {}
+    document.dispatchEvent(new CustomEvent("tema"));
+  }
+  var reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function revelar() {
+    var els = document.querySelectorAll("[data-revelar]:not(.visivel)");
+    if (!("IntersectionObserver" in window) || reduzir) { els.forEach(function (el) { el.classList.add("visivel"); }); return; }
+    var io = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("visivel"); io.unobserve(en.target); } });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    els.forEach(function (el) { io.observe(el); });
+  }
+
+  // anima um número de a até b (ease-out) chamando fn(valor) a cada quadro
+  function animarNumero(a, b, ms, fn) {
+    if (reduzir || ms <= 0) { fn(b); return; }
+    var t0 = performance.now();
+    function passo(t) {
+      var k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      fn(a + (b - a) * e);
+      if (k < 1) requestAnimationFrame(passo);
+    }
+    requestAnimationFrame(passo);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-tema-alternar]").forEach(function (b) { b.addEventListener("click", alternar); });
+    revelar();
+  });
+
+  window.Tema = { escuro: escuro, alternar: alternar, revelar: revelar, animarNumero: animarNumero, reduzir: reduzir };
+})();
+
+</script>
+</head>
+<body>
+<header class="appbar"><div class="appbar-in">
+  <a class="marca" href="https://ceia-pdc-slms.github.io/" aria-label="Início"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" style="fill:var(--accent)"/><g fill="#fff"><rect x="6.5" y="7" width="3.6" height="18" rx="1.3"/><rect x="12" y="10.5" width="3.6" height="14.5" rx="1.3"/><rect x="17.5" y="14" width="3.6" height="11" rx="1.3"/><rect x="23" y="17.5" width="3.6" height="7.5" rx="1.3"/></g></svg><span><b>PDC · SLMs</b><small>CEIA · UFG</small></span></a>
+  <nav class="appnav"><a href="https://ceia-pdc-slms.github.io/">Hub</a><a href="https://github.com/ceia-pdc-slms/lumi-lab">Lumi Lab</a><button class="tema-btn" data-tema-alternar aria-label="Alternar tema claro/escuro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button></nav>
+</div></header>
+<main class="wrap">
+  <section aria-labelledby="titulo">
+    <p class="eyebrow">Lumi Lab · Dados e benchmark</p>
+    <h1 class="display" id="titulo">Placar LumiBench</h1>
+    <p class="lede">Comparativo de seis modelos pequenos em tarefas de conhecimento em português e de chamada de ferramentas. O benchmark pontua a chamada gerada, sem executar ferramentas.</p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Conjunto de avaliação">
+        <button type="button" id="bt" aria-pressed="true">Teste</button>
+        <button type="button" id="bd" aria-pressed="false">Desenvolvimento</button>
+      </div>
+      <nav class="links" aria-label="Nesta página"><a href="#resultados">Placar</a><a href="#conhecimento">Conhecimento</a><a href="#ferramentas">Ferramentas</a><a href="#custo">Custo</a><a href="#metodologia">Metodologia</a></nav>
+    </div>
+    <p class="sr" id="status" role="status"></p>
+    <noscript><p>Ative o JavaScript para ver os resultados do placar.</p></noscript>
+  </section>
+  <section id="resultados" aria-label="Placar geral">
+    <div class="leg"><span><i class="light"></i>Prompt direto (<code>direct</code>)</span><span><i class="solid"></i>Prompt de raciocínio (<code>cot</code>) na Trilha A</span><span>Escala de 0 a 100%</span></div>
+    <div class="duas">
+      <div class="card"><h2>Trilha A · Conhecimento</h2><p class="muted" id="asub"></p><div id="scoreA"></div></div>
+      <div class="card"><h2>Trilha B · Chamada de ferramentas</h2><p class="muted" id="bsub"></p><div id="scoreB"></div></div>
+    </div>
+  </section>
+  <section id="conhecimento">
+    <h2>Conhecimento por conjunto de questões</h2>
+    <p class="muted">Acurácia em %. Nas quatro bases, a primeira linha da célula é <code>cot</code> e a segunda é <code>direct</code>. Os totais incluem o intervalo de confiança de 95%.</p>
+    <div class="rolar" tabindex="0" role="region" aria-label="Tabela de conhecimento"><table class="tabela" id="tabA"></table></div>
+  </section>
+  <section id="ferramentas">
+    <h2>Detalhamento das chamadas de ferramentas</h2>
+    <p class="muted">O prompt é o mesmo nas duas rodadas. A tabela mostra a rodada <code>cot</code> ou a <code>direct</code> quando só ela está disponível. Em chamadas falsas, menor é melhor.</p>
+    <div class="rolar" tabindex="0" role="region" aria-label="Tabela de chamadas de ferramentas"><table class="tabela" id="tabB"></table></div>
+  </section>
+  <section id="custo">
+    <h2>Custo de geração · Trilha A</h2>
+    <p class="muted">Acurácia versus tokens médios. Círculo vazio para <code>direct</code>, cheio para <code>cot</code>. A linha liga os dois prompts da mesma configuração.</p>
+    <div class="card scatter-card" tabindex="0" role="region" aria-label="Gráfico de custo" id="scatter"></div>
+    <div class="rolar" tabindex="0" role="region" aria-label="Tabela de custo"><table class="tabela" id="tabC"></table></div>
+  </section>
+  <section id="metodologia">
+    <h2>Como ler os resultados</h2>
+    <p class="muted">llama.cpp b12752 · 2× RTX 5070 Ti · GGUF BF16 · até 8.192 tokens de geração · temperatura 0 · seed 42 · 12 requisições em paralelo por GPU, salvo a exceção abaixo.</p>
+    <ul class="obs">
+      <li><em>Com</em> ou <em>sem raciocínio</em> se refere à configuração do servidor (<code>--reasoning on/off</code>). É independente de <code>direct</code> e <code>cot</code>, que são estratégias de prompt. O raciocínio gerado é descartado e só a resposta final é pontuada.</li>
+      <li>Resposta cortada em 8192 tokens sem letra conta como inválida, e portanto como erro.</li>
+      <li>Latência não é comparável com rodadas sequenciais: inclui a fila do servidor (12 em paralelo).</li>
+      <li>Calibração não foi calculada: o llama.cpp devolveu probabilidades zeradas por alternativa.</li>
+      <li>Os cards do Qwen3.5 e do Lumi-Think recomendam temperatura 1,0 com raciocínio; aqui é 0 em tudo, como manda o benchmark.</li>
+      <li>Qwen3.5-4B com raciocínio rodou só no dev (no smoke, 4 de 5 questões passaram de 8192 tokens).</li>
+      <li>Qwen3-4B-Instruct-2507 rodou com 8 requisições em paralelo e 45k de contexto (o cache de atenção cheio não cabia em 16 GB).</li>
+    </ul>
+    <p><a href="https://github.com/ceia-pdc-slms/lumi-lab/tree/main/benchmarks/lumibench/v1">Dados e protocolo do LumiBench v1</a>. Este placar usa a rodada comparativa do Henrique em llama.cpp, não a rodada de referência no Ollama.</p>
+  </section>
+  <footer>Resultados e relatório original por Henrique, frente de Dados e Benchmark do PDC · CEIA/UFG.</footer>
+</main>
+<script>
+const MODELS = {
+  "Lumi-4B v0.2":{c:"--m1"},
+  "Lumi-Think-4B":{c:"--m2"},
+  "Qwen3.5-4B":{c:"--m3"},
+  "LFM3-1.7B":{c:"--m4"},
+  "Qwen3-4B-Instruct-2507":{c:"--m5"},
+  "Qwen2.5-0.5B-Instruct":{c:"--m6"}
+};
+// [modelo, raciocínio, d, dlo, dhi, c, clo, chi, valid d, valid c, OAB d,c, DrBode d,c, BLUEX d,c, MATH d,c]
+const A = {
+ teste:{n:547, rows:[
+  ["Lumi-4B v0.2","sem",48.4,44,53,61.1,57,65,99.8,94.1,47.1,50.0,54.4,57.4,68.9,82.2,24.3,55.0],
+  ["Lumi-Think-4B","com",60.9,57,65,66.7,63,71,83.9,88.5,42.6,33.8,64.0,69.9,77.8,81.5,59.3,81.4],
+  ["Qwen3.5-4B","sem",57.2,53,61,75.3,72,79,99.8,99.5,55.1,58.1,71.3,73.5,73.3,87.4,30.0,82.1],
+  ["LFM3-1.7B","sem",52.5,48,57,60.9,57,65,95.6,98.2,35.3,41.2,45.6,51.5,60.0,73.3,68.6,77.1],
+  ["LFM3-1.7B","com",44.8,41,49,60.9,57,65,72.4,90.3,31.6,30.9,54.4,50.0,66.7,76.3,27.1,85.7],
+  ["Qwen3-4B-Instruct-2507","sem",50.8,47,55,72.0,68,76,99.8,98.7,50.0,49.3,58.1,69.9,72.6,86.7,23.6,82.1],
+  ["Qwen2.5-0.5B-Instruct","sem",30.7,27,35,31.8,28,36,86.8,98.9,39.7,42.6,36.0,33.1,38.5,37.0,9.3,15.0]]},
+ dev:{n:253, rows:[
+  ["Lumi-4B v0.2","sem",54.5,48,61,60.5,54,66,100.0,93.7,39.1,39.1,70.3,68.8,73.8,83.1,33.3,50.0],
+  ["Lumi-Think-4B","com",60.5,54,66,65.2,59,71,83.0,88.1,37.5,31.2,65.6,68.8,75.4,78.5,63.3,83.3],
+  ["Qwen3.5-4B","sem",55.3,49,61,69.6,64,75,100.0,98.4,48.4,46.9,68.8,67.2,73.8,81.5,28.3,83.3],
+  ["Qwen3.5-4B","com",71.1,65,76,66.0,60,72,83.4,75.5,31.2,26.6,79.7,75.0,81.5,76.9,93.3,86.7],
+  ["LFM3-1.7B","sem",54.9,49,61,54.9,49,61,97.2,98.4,31.2,34.4,53.1,45.3,56.9,61.5,80.0,80.0],
+  ["LFM3-1.7B","com",40.3,34,46,57.7,52,64,73.1,88.9,29.7,31.2,53.1,54.7,55.4,67.7,21.7,78.3],
+  ["Qwen3-4B-Instruct-2507","sem",58.9,53,65,76.3,71,81,100.0,99.2,45.3,50.0,67.2,73.4,80.0,89.2,41.7,93.3],
+  ["Qwen2.5-0.5B-Instruct","sem",20.9,16,26,23.3,19,29,87.4,99.6,20.3,17.2,34.4,32.8,20.0,21.5,8.3,21.7]]}
+};
+// [modelo, rz, exata, ferramenta, args, formato, abstenção, falsa]
+const B = {
+ teste:{n:140, rows:[
+  ["Lumi-4B v0.2","sem",72.1,87.1,85.5,100.0,71.4,28.6],
+  ["Lumi-Think-4B","com",72.1,85.7,82.8,99.3,76.2,19.0],
+  ["Qwen3.5-4B","sem",79.3,92.9,93.4,100.0,66.7,33.3],
+  ["LFM3-1.7B","sem",61.4,78.6,75.2,98.6,61.9,38.1],
+  ["LFM3-1.7B","com",80.7,97.1,89.5,99.3,90.5,9.5],
+  ["Qwen3-4B-Instruct-2507","sem",81.4,95.7,89.4,100.0,90.5,9.5],
+  ["Qwen2.5-0.5B-Instruct","sem",38.6,59.3,57.3,98.6,14.3,81.0]]},
+ dev:{n:60, rows:[
+  ["Lumi-4B v0.2","sem",81.7,86.7,89.2,98.3,77.8,22.2],
+  ["Lumi-Think-4B","com",83.3,91.7,93.3,100.0,88.9,11.1],
+  ["Qwen3.5-4B","sem",83.3,96.7,96.7,100.0,77.8,22.2],
+  ["Qwen3.5-4B","com",93.3,100.0,98.0,100.0,100.0,0.0],
+  ["LFM3-1.7B","sem",81.7,86.7,85.8,98.3,88.9,11.1],
+  ["LFM3-1.7B","com",95.0,100.0,98.5,100.0,100.0,0.0],
+  ["Qwen3-4B-Instruct-2507","sem",95.0,100.0,98.5,100.0,100.0,0.0],
+  ["Qwen2.5-0.5B-Instruct","sem",38.3,53.3,55.0,96.7,0.0,88.9]]}
+};
+// [modelo, rz, tok d, tok c, p95 d, p95 c, cut d, cut c, min d, min c]
+const C = {
+ teste:[
+  ["Lumi-4B v0.2","sem",5,658,5,8192,0.0,6.2,2,20],
+  ["Lumi-Think-4B","com",1406,1717,8192,8192,10.1,11.5,40,48],
+  ["Qwen3.5-4B","sem",5,1049,5,2999,0.0,1.8,2,34],
+  ["LFM3-1.7B","sem",895,2243,5355,8192,2.7,5.9,16,38],
+  ["LFM3-1.7B","com",3331,3446,8192,8192,9.7,10.1,57,59],
+  ["Qwen3-4B-Instruct-2507","sem",6,1460,11,5034,0.0,2.4,1,45],
+  ["Qwen2.5-0.5B-Instruct","sem",73,55,47,5,0.0,0.0,2,2]],
+ dev:[
+  ["Lumi-4B v0.2","sem",5,767,5,8192,0.0,7.9,1,11],
+  ["Lumi-Think-4B","com",1574,1811,8192,8192,12.6,11.9,20,22],
+  ["Qwen3.5-4B","sem",5,1106,5,3120,0.0,2.8,1,17],
+  ["Qwen3.5-4B","com",3725,4540,8192,8192,16.6,24.9,56,68],
+  ["LFM3-1.7B","sem",1132,2447,6500,8192,2.8,9.5,9,19],
+  ["LFM3-1.7B","com",3722,3862,8192,8192,11.5,11.1,29,30],
+  ["Qwen3-4B-Instruct-2507","sem",6,1441,10,4592,0.0,1.2,0,21],
+  ["Qwen2.5-0.5B-Instruct","sem",12,13,39,5,0.0,0.0,0,0]]
+};
+
+const $ = id => document.getElementById(id);
+const f1 = x => x.toFixed(1).replace(".", ",");
+const fi = x => x.toLocaleString("pt-BR");
+const pct = x => f1(x) + "%";
+const mode = r => r[1] === "com" ? "com raciocínio" : "sem raciocínio";
+const groups = [
+  ["g-lumi", "Lumi original", r => r[0] === "Lumi-4B v0.2"],
+  ["g-think", "Variante Lumi", r => r[0] === "Lumi-Think-4B"],
+  ["g-ref", "Modelos de referência", r => !r[0].startsWith("Lumi")]
+];
+const group = r => groups.find(g=>g[2](r))[0];
+const colors = ["var(--fg)", "var(--c2)", "var(--c1)", "var(--accent)", "var(--ok)", "var(--warn)"];
+const col = name => colors[Object.keys(MODELS).indexOf(name)];
+const meter = (label, value, fill, interval="") =>
+  `<div class="lin" title="${label}: ${pct(value)}${interval}"><span class="modo">${label}</span><span class="trilho" aria-hidden="true"><i class="${fill}" style="width:${value}%"></i></span><b class="val num">${pct(value)}</b></div>`;
+function scores(rows, track) {
+  const rank = track === "A" ? 5 : 2;
+  return groups.map(([css,title,match]) => `<div class="grupo ${css}"><h3 class="gt">${title}</h3>${
+    rows.filter(match).sort((a,b)=>b[rank]-a[rank]).map(r=>`<div class="mod" data-score><h4>${r[0]} <span class="modo">· ${mode(r)}</span></h4>${
+      track === "A" ? meter("direct",r[2],"s1",` · IC95% ${r[3]}–${r[4]}%`) + meter("cot",r[5],"s2",` · IC95% ${r[6]}–${r[7]}%`) : meter("chamada exata",r[2],"s2")
+    }</div>`).join("")}</div>`).join("");
+}
+const header = labels => `<thead><tr><th scope="col" class="fixo">Modelo</th><th scope="col">Configuração</th>${labels.map(x=>`<th class="r" scope="col">${x}</th>`).join("")}</tr></thead>`;
+const row = (r, cells) => `<tr class="${group(r)}"><th scope="row" class="fixo">${r[0]}</th><td class="modo">${mode(r)}</td>${cells}</tr>`;
+const td = (value, css="", style="") => `<td class="r ${css}"${style ? ` style="${style}"` : ""}>${value}</td>`;
+const heat = v => `background:color-mix(in srgb,var(--cor) ${Math.round(v*.24)}%,transparent)`;
+function detailsA(rows){
+  const body = [...rows].sort((a,b)=>b[5]-a[5]).map(r=>row(r,
+    td(pct(r[2])+`<small>${r[3]}–${r[4]}%</small>`, "tot") +
+    td(pct(r[5])+`<small>${r[6]}–${r[7]}%</small>`, "tot", heat(r[5])) +
+    [10,12,14,16].map(i=>td(pct(r[i+1])+`<small>${pct(r[i])}</small>`,"",heat(r[i+1]))).join("") +
+    td(pct(r[8])+" / "+pct(r[9]))
+  )).join("");
+  return header(["Direct","CoT","OAB","DrBode","BLUEX","MATH-PT","Validade d / c"]) + `<tbody>${body}</tbody>`;
+}
+function detailsB(rows){
+  const best = Array.from({length:6}, (_,i)=> (i===5 ? Math.min : Math.max)(...rows.map(r=>r[i+2])));
+  const body = [...rows].sort((a,b)=>b[2]-a[2]).map(r=>row(r,
+    r.slice(2).map((v,i)=>td(pct(v), (i===0 ? "tot " : "")+(v===best[i] ? "best" : ""), heat(i===5 ? 100-v : v))).join("")
+  )).join("");
+  return header(["Chamada exata","Ferramenta certa","Argumentos","Formato válido","Abstenção certa","Chamada falsa"]) + `<tbody>${body}</tbody>`;
+}
+function detailsC(rows){
+  return header(["Tokens médios d / c","p95 de tokens d / c","Cortadas em 8.192 d / c","Minutos da rodada d / c"]) + `<tbody>${rows.map(r=>row(r,
+    td(fi(r[2])+" / "+fi(r[3])) + td(fi(r[4])+" / "+fi(r[5])) + td(pct(r[6])+" / "+pct(r[7])) + td(r[8]+" / "+r[9])
+  )).join("")}</tbody>`;
+}
+function scatter(a,c){
+  const W=990,H=370,L=58,R=34,T=20,Bm=49;
+  const max=Math.ceil(Math.max(...c.flatMap(r=>r.slice(2,4)))/1000)*1000;
+  const vals=a.flatMap(r=>[r[2],r[5]]);
+  const lo=Math.floor(Math.min(...vals)/10)*10, hi=Math.ceil(Math.max(...vals)/10)*10;
+  const X=v=>L+v/max*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-Bm);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Acurácia versus tokens médios. Os números também estão nas tabelas.">`;
+  for(let v=lo;v<=hi;v+=10) s+=`<path d="M${L} ${Y(v)}H${W-R}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+  for(let v=0;v<=max;v+=1000) s+=`<path d="M${X(v)} ${T}V${H-Bm}" stroke="var(--line)"/><text x="${X(v)}" y="${H-Bm+20}" text-anchor="middle">${fi(v)}</text>`;
+  s+=`<text x="${W/2}" y="${H-6}" text-anchor="middle">Tokens médios por resposta</text>`;
+  a.forEach(r=>{
+    const k=c.find(k=>k[0]===r[0]&&k[1]===r[1]);
+    const clr=col(r[0]), x1=X(k[2]),y1=Y(r[2]),x2=X(k[3]),y2=Y(r[5]),left=x2>W-234;
+    const named=`${r[0]}${r[1]==="com"?" · com":""}`;
+    s+=`<g><title>${named} | direct: ${pct(r[2])}, ${fi(k[2])} tokens | cot: ${pct(r[5])}, ${fi(k[3])} tokens</title><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${clr}" stroke-width="2" opacity=".48" ${r[1]==="com"?'stroke-dasharray="5 4"':""}/><circle cx="${x1}" cy="${y1}" r="5" fill="var(--surface)" stroke="${clr}" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="6" fill="${clr}" stroke="var(--surface)" stroke-width="2"/><text class="lbl" x="${left?x2-10:x2+10}" y="${y2+4}" text-anchor="${left?"end":"start"}">${named}</text></g>`;
+  });
+  return s+"</svg>";
+}
+function pick(split){
+  const {n:na,rows:a}=A[split], {n:nb,rows:b}=B[split], c=C[split];
+  const isTest=split==="teste";
+  $("bt").setAttribute("aria-pressed",String(isTest));
+  $("bd").setAttribute("aria-pressed",String(!isTest));
+  $("asub").textContent=`${na} questões · acurácia por prompt`;
+  $("bsub").textContent=`${nb} casos BFCL-pt · taxa de chamada exata`;
+  $("scoreA").innerHTML=scores(a,"A");
+  $("scoreB").innerHTML=scores(b,"B");
+  $("tabA").innerHTML=detailsA(a);
+  $("tabB").innerHTML=detailsB(b);
+  $("tabC").innerHTML=detailsC(c);
+  $("scatter").innerHTML=scatter(a,c);
+  $("status").textContent=`${isTest?"Teste":"Desenvolvimento"}: ${na+nb} itens e ${a.length} configurações.`;
+}
+$("bt").onclick=()=>pick("teste");
+$("bd").onclick=()=>pick("dev");
+pick("teste");
+</script>
+</body>
+</html>
