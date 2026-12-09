@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumi 4B agêntico: como o Time A ensinou o Lumi a usar ferramentas</title>
+<meta name="description" content="Do Lumi 4B que quase não acertava na VAKRA (33 de 644) ao modelo final do Time A: dados, etapas de treino e o antes e depois, dentro e fora da VAKRA.">
+<meta name="hub:kind" content="post">
+<meta name="hub:authors" content="Time A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/tema.css">
+<script src="../assets/tema.js" defer></script>
+<style>
+  main.wrap { max-width: 860px; padding-top: 48px; padding-bottom: 80px; }
+  h2.display { margin-top: 2.4em; }
+  p, li { line-height: 1.65; }
+  ol.etapas { padding-left: 1.2em; }
+  ol.etapas li { margin-bottom: .8em; }
+  ol.etapas b { font-family: var(--font-display); }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: .95rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.destaque td { background: var(--accent-soft); }
+  .nota { font-size: .88rem; color: var(--muted); }
+  .card { padding: 18px 22px; margin: 1.4em 0; }
+  figure.grafico { margin: 1.6em 0; position: relative; }
+  figure.grafico svg { width: 100%; height: auto; display: block; overflow: visible; }
+  figure.grafico figcaption { font-size: .88rem; color: var(--muted); margin-top: .4em; }
+  .legenda { display: flex; gap: 18px; font-size: .88rem; color: var(--muted); margin-bottom: 6px; }
+  .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .eixo { font: 12px var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .rotulo { font: 500 12px var(--font-sans); fill: var(--fg); font-variant-numeric: tabular-nums; }
+  .titulo-painel { font: 500 12.5px var(--font-sans); fill: var(--fg); }
+  .grade { stroke: var(--line); stroke-width: 1; }
+  .ref { stroke: var(--muted); stroke-width: 1; }
+  .m { cursor: default; outline: none; }
+  .m:hover .barra, .m:focus .barra { filter: brightness(1.15); }
+  .m:focus-visible .alvo { stroke: var(--fg); stroke-width: 1; }
+  .dica { position: absolute; pointer-events: none; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-sm);
+          box-shadow: var(--shadow); padding: 6px 10px; font-size: .85rem; white-space: nowrap; opacity: 0; transition: opacity .12s; }
+  .dica b { display: block; font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .dica span { color: var(--muted); }
+  .dica span::before { content: ""; display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: 3px; background: var(--k); }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<p class="eyebrow">Desafio Lumi Agêntico · Time A · dezembro de 2026</p>
+<h1 class="display">Lumi 4B agêntico: como ensinamos o Lumi a usar ferramentas</h1>
+<p class="lede">O Lumi 4B quase não acertava na VAKRA: 33 de 644 perguntas. Na eval-v4 chegamos a 297 no eval oficial, acima do Nemotron 3 Nano 4B (240), de onde o Lumi veio. A versão final, a eval-v7, ainda aguarda o eval oficial. Este post conta o que fizemos, com quais dados, e o que o modelo ganhou e perdeu.</p>
+
+<h2 class="display">O ponto de partida</h2>
+<p>O Lumi 4B vem do Nemotron 3 Nano 4B, com pré-treino contínuo, destilação e SFT em português. Nesse caminho ele perdeu o tool calling. No eval oficial, com thinking ligado, acertou 2 de 285 perguntas na capacidade 1 (encadear chamadas para buscar e filtrar dados) e 31 de 359 na capacidade 2 (escolher e chamar a API certa).</p>
+<p>O maior problema não era falta de conhecimento, e sim um hábito: o modelo reabria <code>&lt;think&gt;</code> sem parar. Na nossa primeira medida, 84% das perguntas estouravam o tempo limite.</p>
+
+<h2 class="display">Como fizemos</h2>
+<p>Todas as etapas usam LoRA, já juntado ao modelo, com thinking ligado e os parsers <code>qwen3_coder</code> (tools) e <code>deepseek_r1</code> (raciocínio). Os dados da VAKRA vêm só do treino público, sem os 9 domínios reservados do desafio. O BFCL ficou fora de todas as etapas.</p>
+<ol class="etapas">
+  <li><b>T6: tirar o laço de <code>&lt;think&gt;</code>.</b> O <a href="https://huggingface.co/gustavobarrosss/t6-lumi-4b">T6-Lumi</a> é o Lumi com SFT em traços de raciocínio do Nemotron 3 Nano 30B traduzidos para o português (matemática e ciência) e uma etapa anti-laço (Antidoom/FTPO), sem dados da VAKRA. Os timeouts caíram de 84% para 16%, mas o modelo ainda não sabia chamar ferramentas.</li>
+  <li><b>eval-v2: SFT de tool calling.</b> 1.187 conversas do treino público da VAKRA reencenadas no agente oficial, com parte do raciocínio vinda do Nemotron 3 Nano 4B, mais 283 trajetórias certas da cap. 1 geradas pelo próprio modelo e pelo Nemotron (RFT). De 33 para 266 acertos.</li>
+  <li><b>eval-v3: DPO.</b> 156 pares de trajetória certa contra errada para a mesma pergunta da cap. 1. O SFT só aprendia com acertos e tinha parado de subir; com DPO o modelo também aprende o que evitar.</li>
+  <li><b>eval-v4: DPO on-policy.</b> 860 pares de 4 rodadas do próprio modelo, nas duas capacidades, até 60 por domínio. Os pares atacam os erros mais comuns: repetir a mesma chamada, responder vazio e aceitar um resultado vazio sem tentar de novo.</li>
+  <li><b>eval-v5: limite de tokens.</b> Mesmos pesos, com <code>max_new_tokens</code> de 6.000 no <code>generation_config</code>, para cortar raciocínios longos que passavam do tempo limite.</li>
+  <li><b>eval-v6: professor maior.</b> SFT com trajetórias certas do gpt-oss-120b no agente oficial (3.302 turnos em 480 perguntas), mais 2.905 turnos de replay de trajetórias certas das nossas versões anteriores. Depois, DPO com 616 pares: 423 on-policy e 193 de reparo da cap. 2.</li>
+  <li><b>eval-v7 (final): nomes de tools aleatórios.</b> DPO a partir do SFT da eval-v6, com 895 pares: os 616 da eval-v6 mais 279 cópias dos pares da cap. 2 com os nomes das tools trocados por nomes aleatórios (a mesma troca na conversa inteira) e a lista de tools embaralhada. A ideia é o modelo escolher a tool pela descrição e pelos parâmetros, e não pelo nome decorado.</li>
+</ol>
+
+<h2 class="display">Antes e depois na VAKRA</h2>
+<p>Eval oficial do PDC: 285 perguntas na cap. 1 e 359 na cap. 2, nos 9 domínios reservados, juiz gpt-oss-120b, thinking ligado.</p>
+<figure class="grafico" id="g-vakra">
+  <div class="legenda"><span><i style="background: var(--c1)"></i>Cap. 1</span><span><i style="background: var(--c2)"></i>Cap. 2</span></div>
+  <figcaption>Acertos no eval oficial da VAKRA por versão (de 644 perguntas). A linha marca o Nemotron 3 Nano 4B. Os números estão na tabela abaixo.</figcaption>
+</figure>
+<table>
+  <thead><tr><th>Versão</th><th class="n">Cap. 1</th><th class="n">Cap. 2</th><th class="n">Total</th></tr></thead>
+  <tbody>
+    <tr><td>Lumi 4B (sem treino)</td><td class="n">2</td><td class="n">31</td><td class="n">33</td></tr>
+    <tr><td>eval-v2 (SFT de tool calling)</td><td class="n">83</td><td class="n">183</td><td class="n">266</td></tr>
+    <tr><td>eval-v3 (DPO)</td><td class="n">96</td><td class="n">187</td><td class="n">283</td></tr>
+    <tr class="destaque"><td>eval-v4 (DPO on-policy)</td><td class="n">101</td><td class="n">196</td><td class="n">297</td></tr>
+    <tr><td>eval-v5 (limite de tokens)</td><td class="n">101</td><td class="n">195</td><td class="n">296</td></tr>
+    <tr><td>eval-v6 e eval-v7 (final)</td><td class="n" colspan="3">aguardando o eval oficial</td></tr>
+    <tr><td class="muted">Referência: Nemotron 3 Nano 4B</td><td class="n muted">85</td><td class="n muted">155</td><td class="n muted">240</td></tr>
+  </tbody>
+</table>
+<p>Na nossa validação (as perguntas públicas dos domínios reservados, que ficaram fora do treino, com o mesmo juiz), a eval-v7 sobe a cap. 1 de 34,6% (eval-v4) para 44,1% e 46,3% em duas medidas, e a cap. 2 de 41,9% para 46,8% e 48,4%.</p>
+<p class="nota">A validação local usa outras perguntas e não substitui o eval oficial. Vamos atualizar a tabela quando sair o resultado da eval-v7.</p>
+
+<h2 class="display">Fora da VAKRA</h2>
+<p>Para ver se o ganho generaliza, rodamos dois benchmarks externos com o mesmo vLLM local: o <a href="https://gorilla.cs.berkeley.edu/leaderboard.html">BFCL v4</a> (non-live, live e multi-turn; a média é das três) e o <a href="https://github.com/sierra-research/tau2-bench">τ²-bench</a> (airline, retail e telecom, com o usuário simulado pelo gpt-oss-120b; média de pass^1).</p>
+<figure class="grafico" id="g-externos">
+  <figcaption>Notas de 0 a 100 nos benchmarks externos; o valor da eval-v7 aparece na ponta da barra. Os números estão na tabela abaixo.</figcaption>
+</figure>
+<table>
+  <thead><tr><th>Modelo</th><th class="n">BFCL média</th><th class="n">BFCL irrelevância</th><th class="n">BFCL multi-turn</th><th class="n">τ²-bench média</th></tr></thead>
+  <tbody>
+    <tr class="destaque"><td>eval-v7 (Time A)</td><td class="n">47,0</td><td class="n">57,5</td><td class="n">23,5</td><td class="n">12,5</td></tr>
+    <tr><td>Nemotron 3 Nano 4B</td><td class="n">54,7</td><td class="n">75,4</td><td class="n">22,9</td><td class="n">30,6</td></tr>
+    <tr><td>gpt-oss-20b</td><td class="n">52,1</td><td class="n">86,2</td><td class="n">43,5</td><td class="n">46,2</td></tr>
+    <tr><td>Qwen3.5-4B</td><td class="n">71,5</td><td class="n">85,0</td><td class="n">48,8</td><td class="n">52,2</td></tr>
+  </tbody>
+</table>
+<div class="card">
+  <p><b>O ganho é específico da VAKRA.</b> Fora dela, a eval-v7 fica abaixo do Nemotron 3 Nano 4B. Ela chama ferramentas mesmo quando nenhuma serve (irrelevância de 57,5, contra 75,4 do Nemotron), vai mal em conversas de vários turnos e, no domínio telecom do τ²-bench, tenta usar ferramentas que são do lado do usuário. Faz sentido: todo o treino foi em perguntas de um turno, sempre com uma tool certa disponível.</p>
+</div>
+<p class="nota">No BFCL, limitamos o contexto a 32 mil tokens; os casos que não cabem contam como erro para todos os modelos. No τ²-bench, as tarefas que falharam por erro de infraestrutura foram refeitas uma vez, para todos os modelos.</p>
+
+<h2 class="display">O que aprendemos</h2>
+<ul>
+  <li>No Lumi base, o laço de <code>&lt;think&gt;</code> vinha antes de qualquer problema de tool calling. Sem resolver isso, nenhum treino aparecia na nota.</li>
+  <li>Poucas centenas de conversas de SFT já ensinam o formato das chamadas. Depois disso, o DPO nos erros do próprio modelo rendeu mais do que aumentar o SFT.</li>
+  <li>Um professor maior (gpt-oss-120b) ajudou a cap. 1, que depende de buscar os dados certos nas tools. A cap. 2 depende de ler as descrições, por isso os nomes aleatórios na versão final.</li>
+  <li>Especializar no benchmark custa generalização. Medir fora dele desde o começo teria mostrado isso antes; o próximo passo seria misturar dados gerais de tool calling, casos sem tool certa e conversas de vários turnos.</li>
+</ul>
+
+<h2 class="display">Links</h2>
+<ul>
+  <li>Modelo: <a href="https://huggingface.co/ceia-pdc-slms/lumi-4b-time-a/tree/eval-final">ceia-pdc-slms/lumi-4b-time-a, tag eval-final</a></li>
+  <li>Eval oficial e placar: <a href="https://github.com/ceia-pdc-slms/vakra-eval">vakra-eval</a> · <a href="https://ceia-pdc-slms.github.io/vakra-eval/placar/">placar</a></li>
+  <li>VAKRA: <a href="https://github.com/IBM/vakra">código e agente oficial</a> · <a href="https://huggingface.co/datasets/ibm-research/VAKRA">dados</a></li>
+  <li>Lumi 4B: <a href="https://huggingface.co/ceia-br/lumi-4b">ceia-br/lumi-4b</a></li>
+</ul>
+
+</main>
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  function el(nome, at, pai) {
+    var e = document.createElementNS(NS, nome);
+    for (var k in at) e.setAttribute(k, at[k]);
+    if (pai) pai.appendChild(e);
+    return e;
+  }
+  function texto(t, at, pai) { var e = el("text", at, pai); e.textContent = t; return e; }
+  function num(v) { return String(v).replace(".", ","); }
+  // coluna com a ponta de cima arredondada (base reta)
+  function coluna(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h);
+    return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y +
+      "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+  }
+  // barra com a ponta da direita arredondada (base reta)
+  function barra(x, y, w, h, r) {
+    r = Math.min(r, h / 2, w);
+    return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) +
+      "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+  }
+  function dica(fig) {
+    var d = document.createElement("div"); d.className = "dica"; d.setAttribute("aria-hidden", "true");
+    var b = document.createElement("b"), s = document.createElement("span");
+    d.appendChild(b); d.appendChild(s); fig.appendChild(d);
+    return {
+      mostrar: function (alvo, valor, nome, cor) {
+        b.textContent = valor; s.textContent = nome; d.style.setProperty("--k", cor);
+        var f = fig.getBoundingClientRect(), a = alvo.getBoundingClientRect();
+        d.style.opacity = 1;
+        var x = a.left - f.left + a.width / 2 - d.offsetWidth / 2;
+        x = Math.max(0, Math.min(x, f.width - d.offsetWidth));
+        d.style.left = x + "px"; d.style.top = (a.top - f.top - d.offsetHeight - 8) + "px";
+      },
+      esconder: function () { d.style.opacity = 0; }
+    };
+  }
+  // marca com alvo maior que a barra; mesma dica no hover e no foco do teclado
+  function marca(svg, tip, d, cor, alvoAt, valor, nome) {
+    var g = el("g", { "class": "m", tabindex: "0", role: "img", "aria-label": nome + ": " + valor }, svg);
+    el("path", { d: d, "class": "barra", style: "fill: " + cor }, g);
+    var a = el("rect", Object.assign({ "class": "alvo", fill: "transparent" }, alvoAt), g);
+    function on() { tip.mostrar(a, valor, nome, cor); }
+    g.addEventListener("pointerenter", on); g.addEventListener("focus", on);
+    g.addEventListener("pointerleave", tip.esconder); g.addEventListener("blur", tip.esconder);
+  }
+
+  // 1) VAKRA oficial: colunas empilhadas (cap. 1 embaixo, cap. 2 em cima), total no topo
+  (function () {
+    var fig = document.getElementById("g-vakra"), tip = dica(fig);
+    var dados = [["Lumi 4B", 2, 31], ["eval-v2", 83, 183], ["eval-v3", 96, 187], ["eval-v4", 101, 196], ["eval-v5", 101, 195]];
+    var W = 760, H = 320, L = 44, R = 12, T = 24, B = 36, max = 350, pw = W - L - R, ph = H - T - B;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "group", "aria-label": "Acertos no eval oficial da VAKRA por versão" });
+    fig.insertBefore(svg, fig.querySelector("figcaption"));
+    var y = function (v) { return T + ph - v / max * ph; };
+    [0, 100, 200, 300].forEach(function (t) {
+      el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), "class": "grade" }, svg);
+      texto(t, { x: L - 8, y: y(t) + 4, "text-anchor": "end", "class": "eixo" }, svg);
+    });
+    el("line", { x1: L, x2: W - R, y1: y(240), y2: y(240), "class": "ref" }, svg);
+    texto("Nemotron 3 Nano 4B: 240", { x: L + 8, y: y(240) - 6, "class": "eixo" }, svg);
+    var banda = pw / dados.length, bw = 24, gap = 2;
+    dados.forEach(function (d, i) {
+      var x = L + banda * i + banda / 2 - bw / 2, base = y(0);
+      var h1 = Math.max(1, base - y(d[1])), h2 = base - y(d[2]);
+      var y1 = base - h1, y2 = y1 - gap - h2;
+      marca(svg, tip, coluna(x, y1, bw, h1, 0), "var(--c1)", { x: x - 16, y: y1 - 1, width: bw + 32, height: h1 + 2 },
+        d[1] + " de 285", d[0] + " · Cap. 1");
+      marca(svg, tip, coluna(x, y2, bw, h2, 4), "var(--c2)", { x: x - 16, y: y2 - 1, width: bw + 32, height: h2 + 2 },
+        d[2] + " de 359", d[0] + " · Cap. 2");
+      texto(d[1] + d[2], { x: x + bw / 2, y: y2 - 8, "text-anchor": "middle", "class": "rotulo" }, svg);
+      texto(d[0], { x: x + bw / 2, y: H - 12, "text-anchor": "middle", "class": "eixo" }, svg);
+    });
+  })();
+
+  // 2) Benchmarks externos: um painel por métrica, uma linha por modelo (nome na linha)
+  (function () {
+    var fig = document.getElementById("g-externos"), tip = dica(fig);
+    var modelos = [["eval-v7 (Time A)", "var(--c1)"], ["Nemotron 3 Nano 4B", "var(--c2)"], ["gpt-oss-20b", "var(--c3)"], ["Qwen3.5-4B", "var(--c4)"]];
+    var paineis = [["BFCL média", [47.0, 54.7, 52.1, 71.5]], ["BFCL irrelevância", [57.5, 75.4, 86.2, 85.0]], ["τ²-bench média", [12.5, 30.6, 46.2, 52.2]]];
+    var W = 760, L = 150, R = 12, T = 30, linha = 34, bh = 16, H = T + linha * modelos.length + 28, gut = 22;
+    var pw = (W - L - R - gut * (paineis.length - 1)) / paineis.length;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "group", "aria-label": "Benchmarks externos por modelo" });
+    fig.insertBefore(svg, fig.querySelector("figcaption"));
+    modelos.forEach(function (m, j) {
+      texto(m[0], { x: L - 12, y: T + linha * j + linha / 2 + 4, "text-anchor": "end", "class": j === 0 ? "rotulo" : "eixo" }, svg);
+    });
+    paineis.forEach(function (p, i) {
+      var x0 = L + i * (pw + gut), xv = function (v) { return x0 + v / 100 * pw; }, fundo = T + linha * modelos.length;
+      texto(p[0], { x: x0, y: 16, "class": "titulo-painel" }, svg);
+      [0, 50, 100].forEach(function (t) {
+        el("line", { x1: xv(t), x2: xv(t), y1: T - 4, y2: fundo, "class": "grade" }, svg);
+        texto(t, { x: xv(t), y: fundo + 16, "text-anchor": t === 0 ? "start" : t === 100 ? "end" : "middle", "class": "eixo" }, svg);
+      });
+      modelos.forEach(function (m, j) {
+        var v = p[1][j], yb = T + linha * j + (linha - bh) / 2, w = xv(v) - x0;
+        marca(svg, tip, barra(x0, yb, w, bh, 4), m[1], { x: x0, y: yb - 8, width: Math.max(w + 8, 24), height: bh + 16 },
+          num(v.toFixed(1)), m[0] + " · " + p[0]);
+        if (j === 0) texto(num(v.toFixed(1)), { x: xv(v) + 6, y: yb + bh / 2 + 4, "class": "rotulo" }, svg);
+      });
+    });
+  })();
+})();
+</script>
+</body>
+</html>
