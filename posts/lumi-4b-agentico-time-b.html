@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumi 4B agêntico: como o Time B tirou o raciocínio do loop</title>
+<meta name="description" content="Do Lumi 4B que quase não acertava na VAKRA (33 de 644) ao modelo final do Time B (314): destilação, um think sem loop e o antes e depois.">
+<meta name="hub:kind" content="post">
+<meta name="hub:authors" content="Time B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/tema.css">
+<script src="../assets/tema.js" defer></script>
+<style>
+  main.wrap { max-width: 860px; padding-top: 48px; padding-bottom: 80px; }
+  h2.display { margin-top: 2.4em; }
+  p, li { line-height: 1.65; }
+  ol.etapas { padding-left: 1.2em; }
+  ol.etapas li { margin-bottom: .8em; }
+  ol.etapas b { font-family: var(--font-display); }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: .95rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.destaque td { background: var(--accent-soft); }
+  .nota { font-size: .88rem; color: var(--muted); }
+  .card { padding: 18px 22px; margin: 1.4em 0; }
+  figure.grafico { margin: 1.6em 0; }
+  figure.grafico svg { width: 100%; height: auto; display: block; overflow: visible; }
+  figure.grafico figcaption { font-size: .88rem; color: var(--muted); margin-top: .4em; }
+  .legenda { display: flex; gap: 18px; font-size: .88rem; color: var(--muted); margin-bottom: 6px; }
+  .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .eixo { font: 12px var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .rotulo { font: 500 12px var(--font-sans); fill: var(--fg); font-variant-numeric: tabular-nums; }
+  .grade { stroke: var(--line); stroke-width: 1; }
+  .ref { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<p class="eyebrow">Desafio Lumi Agêntico · Time B · dezembro de 2026</p>
+<h1 class="display">Lumi 4B agêntico: como tiramos o raciocínio do loop</h1>
+<p class="lede">O Lumi 4B quase não acertava na VAKRA: 33 de 644 perguntas. O modelo final do Time B chegou a 314 no eval oficial, com 127 na cap. 1, a maior nota do placar nessa capacidade. O mesmo modelo funciona sem raciocínio (nothink), com 294. Este post conta o que fizemos, com quais dados, e o que aprendemos.</p>
+
+<h2 class="display">O ponto de partida</h2>
+<p>O Lumi 4B vem do Nemotron 3 Nano 4B, com pré-treino contínuo, destilação e SFT em português. Nesse caminho ele deixou de chamar ferramentas: no eval oficial, com thinking ligado, acertou 2 de 285 perguntas na cap. 1 (encadear chamadas para buscar e agregar dados) e 31 de 359 na cap. 2 (escolher a API certa entre muitas).</p>
+<p>Havia dois defeitos, e os dois estavam nos pesos, não no template: o modelo quase não chamava ferramentas, e o raciocínio entrava em loop, repetindo os mesmos trechos até estourar o limite de tokens.</p>
+
+<h2 class="display">Como fizemos</h2>
+<p>Todas as etapas usam LoRA, juntado ao modelo antes da seguinte. Os dados da VAKRA vêm só do treino público, sem os 9 domínios reservados do desafio e sem o BFCL. Para medir, separamos 5 domínios inteiros do treino (245 perguntas na cap. 1 e 242 na cap. 2) e comparamos os modelos pergunta a pergunta.</p>
+<ol class="etapas">
+  <li><b>Destilação do gpt-oss-20b.</b> O gpt-oss-20b rodou o agente oficial em 794 perguntas da cap. 1 e 1.259 da cap. 2. Só as trajetórias certas viraram exemplos de SFT, um por passo, com e sem raciocínio. Sem raciocínio, o modelo já chegou a 253 no oficial (eval-v2).</li>
+  <li><b>RFT e mistura.</b> SFT nas trajetórias certas e sem repetição do próprio modelo, depois uma mistura de exemplos do gabarito e traces do professor.</li>
+  <li><b>GRPO.</b> Rodadas com recompensa calculada por código contra o gabarito, em nothink e em think. Tiraram parte das perguntas do loop, mas a melhor rodada empatou com o SFT.</li>
+  <li><b>SFT think.</b> 1.629 traces com raciocínio e 1.629 sem. Consertou o formato do think, mas cerca de 36% das perguntas ainda travavam em loop.</li>
+  <li><b>Unlikelihood no loop (modelo final).</b> Nos 536 casos de loop, o treino empurra para baixo a probabilidade dos tokens que repetem o raciocínio, no ponto onde o loop começa, e reforça o fechamento do <code>&lt;/think&gt;</code> e uma chamada certa, com 50% de replay dos dados anteriores. As travadas caíram de cerca de 36% para quase zero.</li>
+</ol>
+
+<h2 class="display">Antes e depois na VAKRA</h2>
+<p>Eval oficial do PDC: 285 perguntas na cap. 1 e 359 na cap. 2, nos 9 domínios reservados, juiz gpt-oss-120b.</p>
+<figure class="grafico">
+  <div class="legenda"><span><i style="background: var(--c1)"></i>Cap. 1</span><span><i style="background: var(--c2)"></i>Cap. 2</span></div>
+<svg viewBox="0 0 760 310" role="img" aria-label="Acertos no eval oficial da VAKRA por versão do Time B">
+<line x1="44" x2="748" y1="262.0" y2="262.0" class="grade"/><text x="36" y="266.0" text-anchor="end" class="eixo">0</text>
+<line x1="44" x2="748" y1="194.0" y2="194.0" class="grade"/><text x="36" y="198.0" text-anchor="end" class="eixo">100</text>
+<line x1="44" x2="748" y1="126.0" y2="126.0" class="grade"/><text x="36" y="130.0" text-anchor="end" class="eixo">200</text>
+<line x1="44" x2="748" y1="58.0" y2="58.0" class="grade"/><text x="36" y="62.0" text-anchor="end" class="eixo">300</text>
+<line x1="44" x2="748" y1="98.8" y2="98.8" class="ref"/><text x="52" y="92.8" class="eixo">Nemotron 3 Nano 4B (think): 240</text>
+<rect x="117.0" y="260.6" width="30" height="1.4" style="fill:var(--c1)"><title>Lumi 4B · Cap. 1: 2 de 285</title></rect>
+<rect x="117.0" y="237.6" width="30" height="21.1" rx="3" style="fill:var(--c2)"><title>Lumi 4B · Cap. 2: 31 de 359</title></rect>
+<text x="132.0" y="229.6" text-anchor="middle" class="rotulo">33</text>
+<text x="132.0" y="284" text-anchor="middle" class="eixo">Lumi 4B</text><text x="132.0" y="300" text-anchor="middle" class="eixo">sem treino</text>
+<rect x="293.0" y="206.9" width="30" height="55.1" style="fill:var(--c1)"><title>eval-v2 · Cap. 1: 81 de 285</title></rect>
+<rect x="293.0" y="88.0" width="30" height="117.0" rx="3" style="fill:var(--c2)"><title>eval-v2 · Cap. 2: 172 de 359</title></rect>
+<text x="308.0" y="80.0" text-anchor="middle" class="rotulo">253</text>
+<text x="308.0" y="284" text-anchor="middle" class="eixo">eval-v2</text><text x="308.0" y="300" text-anchor="middle" class="eixo">SFT, nothink</text>
+<rect x="469.0" y="190.6" width="30" height="71.4" style="fill:var(--c1)"><title>ul · nothink · Cap. 1: 105 de 285</title></rect>
+<rect x="469.0" y="60.1" width="30" height="128.5" rx="3" style="fill:var(--c2)"><title>ul · nothink · Cap. 2: 189 de 359</title></rect>
+<text x="484.0" y="52.1" text-anchor="middle" class="rotulo">294</text>
+<text x="484.0" y="284" text-anchor="middle" class="eixo">ul · nothink</text><text x="484.0" y="300" text-anchor="middle" class="eixo">eval-v3</text>
+<rect x="645.0" y="175.6" width="30" height="86.4" style="fill:var(--c1)"><title>ul · think · Cap. 1: 127 de 285</title></rect>
+<rect x="645.0" y="46.5" width="30" height="127.2" rx="3" style="fill:var(--c2)"><title>ul · think · Cap. 2: 187 de 359</title></rect>
+<text x="660.0" y="38.5" text-anchor="middle" class="rotulo">314</text>
+<text x="660.0" y="284" text-anchor="middle" class="eixo">ul · think</text><text x="660.0" y="300" text-anchor="middle" class="eixo">eval-final</text>
+</svg>
+  <figcaption>Acertos no eval oficial por versão (de 644 perguntas). A linha tracejada marca o Nemotron 3 Nano 4B em think. Os números estão na tabela abaixo.</figcaption>
+</figure>
+<table>
+  <thead><tr><th>Versão</th><th>Modo</th><th class="n">Cap. 1</th><th class="n">Cap. 2</th><th class="n">Total</th></tr></thead>
+  <tbody>
+    <tr><td>Lumi 4B (sem treino)</td><td>think</td><td class="n">2</td><td class="n">31</td><td class="n">33</td></tr>
+    <tr><td>eval-v2 (destilação, sem raciocínio)</td><td>nothink</td><td class="n">81</td><td class="n">172</td><td class="n">253</td></tr>
+    <tr><td>eval-v3 (ul)</td><td>nothink</td><td class="n">105</td><td class="n">189</td><td class="n">294</td></tr>
+    <tr class="destaque"><td>eval-v4 = eval-final (ul)</td><td>think</td><td class="n">127</td><td class="n">187</td><td class="n">314</td></tr>
+    <tr><td class="muted">Referência: Nemotron 3 Nano 4B</td><td class="muted">think</td><td class="n muted">85</td><td class="n muted">155</td><td class="n muted">240</td></tr>
+  </tbody>
+</table>
+<p>O modelo ficou robusto nos dois modos: em nothink, a cap. 2 é a mesma do think e a cap. 1 cai 22 perguntas.</p>
+
+<h2 class="display">O que aprendemos</h2>
+<ul>
+  <li>O loop do raciocínio vinha antes de qualquer problema de tool calling. RFT e DPO não o tiravam, e o GRPO só em parte: nos tokens repetidos a probabilidade já é quase 1, e o gradiente dessas perdas some. O unlikelihood ataca justamente esses tokens.</li>
+  <li>O GRPO rendeu pouco. Só uma parte das perguntas tem sinal (o modelo às vezes acerta e às vezes erra), e as perguntas que ele tirou do loop viraram respostas erradas.</li>
+  <li>A nossa validação usa domínios diferentes dos do eval oficial. Na cap. 1 ela bate com o oficial (44,1% contra 44,6% no ul), mas superestima a cap. 2 (62,4% contra 52,1%): o gr3 ganhou 17 perguntas na cap. 2 da validação e empatou no oficial.</li>
+  <li>Por isso o modelo final é o ul. Duas variantes treinadas com o gpt-oss-120b como professor (t120a e t120f) ficaram à frente dele na nossa validação, sobretudo na cap. 2, e aguardam o eval oficial.</li>
+</ul>
+
+<h2 class="display">Links</h2>
+<ul>
+  <li>Modelo: <a href="https://huggingface.co/ceia-pdc-slms/lumi-4b-time-b/tree/eval-final">ceia-pdc-slms/lumi-4b-time-b, tag eval-final</a></li>
+  <li>Eval oficial e placar: <a href="https://github.com/ceia-pdc-slms/vakra-eval">vakra-eval</a> · <a href="https://ceia-pdc-slms.github.io/vakra-eval/placar/">placar</a></li>
+  <li>VAKRA: <a href="https://github.com/IBM/vakra">código e agente oficial</a> · <a href="https://huggingface.co/datasets/ibm-research/VAKRA">dados</a></li>
+  <li>Unlikelihood: <a href="https://arxiv.org/abs/1908.04319">Welleck et al., 2019</a></li>
+  <li>Professor: <a href="https://huggingface.co/openai/gpt-oss-20b">gpt-oss-20b</a></li>
+</ul>
+</main>
+</body>
+</html>
